@@ -224,3 +224,27 @@ test("a manual retry starts from the saved failure and has a single repair budge
   assert.equal(next.receipt.result.passed, false);
   assert.equal(retry.receipt.result.reason, "旧记录丢失");
 });
+test("a stalled tab reruns locally, without a paid repair, even if it times out again", async () => {
+  for (const recovers of [true, false]) {
+    let model = 0,
+      run = 0,
+      startup = 0;
+    const build = await buildApplication({
+      ...base,
+      complete: async () => {
+        model++;
+        return good;
+      },
+      check: async () => (++startup === 1 ? "预览加载超时" : ""),
+      run: async () =>
+        ++run === 2 && recovers
+          ? { index: 3, passed: true }
+          : { index: 0, passed: false, timedOut: true, reason: "检查超时" },
+    });
+    assert.equal(model, 1);
+    assert.equal(run, 2);
+    assert.equal(startup, 2);
+    assert.equal(build.receipt.result.passed, recovers);
+    assert.equal(build.receipt.repaired, undefined);
+  }
+});

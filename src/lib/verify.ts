@@ -1,3 +1,4 @@
+import { browserDeadline } from "./idle";
 import { previewSource, isAppData } from "./sandbox";
 import type { AppData } from "./projects";
 import { migrationPath, type Scenario, type Result } from "./scenario";
@@ -54,11 +55,11 @@ export async function verify(
       pace,
       reloading,
     });
-    let timer: ReturnType<typeof setTimeout>;
     let completed = 0;
     return new Promise<AppData>((resolve, reject) => {
+      const deadline = browserDeadline(() => done("检查超时"));
       function done(failure?: string, snapshot?: AppData) {
-        clearTimeout(timer);
+        deadline.stop();
         window.removeEventListener("message", receive);
         signal.removeEventListener("abort", abort);
         if (!visible || signal.aborted) iframe.remove();
@@ -90,6 +91,7 @@ export async function verify(
           payload === completed + 1 &&
           payload <= total
         ) {
+          deadline.progress();
           completed++;
           if (!background) advance();
         }
@@ -105,10 +107,6 @@ export async function verify(
       }
       window.addEventListener("message", receive);
       signal.addEventListener("abort", abort, { once: true });
-      timer = setTimeout(
-        () => done("检查超时"),
-        6500 + pace * (reloading ? 2 : n + 1),
-      );
       if (visible) visible.replaceChildren(iframe);
       else document.body.appendChild(iframe);
     });
@@ -145,6 +143,7 @@ export async function verify(
       passed: false,
       index,
       legacyKeys,
+      timedOut: reason === "检查超时",
       reason: (index > n ? "旧版记录检查失败，" : "") + reason,
     };
   }

@@ -12,6 +12,7 @@ export type Result = {
   index: number;
   reason?: string;
   legacyKeys?: string[];
+  timedOut?: boolean;
 };
 export type Receipt = {
   plan: Scenario;

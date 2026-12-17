@@ -175,8 +175,15 @@ export async function buildApplication(task: Task): Promise<Build> {
     html = parsed.html;
     contract = parsed.plan;
     update("正在检查应用", raw, repair);
-    const startup = await check(html, signal);
+    let startup = await check(html, signal);
     signal.throwIfAborted();
+    if (startup === "预览加载超时") {
+      update("正在重新加载预览", raw, repair);
+      startup = await check(html, signal);
+      signal.throwIfAborted();
+      if (startup === "预览加载超时")
+        return failedRepair("浏览器加载预览超时，请切回前台后重试。");
+    }
     if (startup) {
       if (!attempt) {
         diagnostic = startup;
@@ -215,8 +222,13 @@ export async function buildApplication(task: Task): Promise<Build> {
       (failed?.receipt.plan.kind === "missing"
         ? failed.receipt.plan
         : fallback);
-    const result = await run(html, plan, previous);
+    let result = await run(html, plan, previous);
     signal.throwIfAborted();
+    if (result.timedOut) {
+      update("正在重新验收", raw, repair);
+      result = await run(html, plan, previous);
+      signal.throwIfAborted();
+    }
     const receipt: Receipt = {
       plan,
       result,
@@ -227,7 +239,7 @@ export async function buildApplication(task: Task): Promise<Build> {
       first,
     };
     const build = { html, prompt, receipt };
-    if (result.passed || attempt) return build;
+    if (result.passed || attempt || result.timedOut) return build;
     failed = build;
     first = { html, plan, result };
     diagnose(plan, result);

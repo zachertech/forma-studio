@@ -205,6 +205,7 @@ export function Studio({ initial, request, verifyStarter, back, save }: Props) {
     setRuntime("");
     showFailure("");
     let repair = "";
+    let rechecking = false;
     try {
       const built = await buildApplication({
         version,
@@ -214,6 +215,7 @@ export function Studio({ initial, request, verifyStarter, back, save }: Props) {
         check: checkStartup,
         update: (phase, raw, problem) => {
           repair = problem;
+          rechecking = phase === "正在重新验收";
           setSource(raw);
           setStatus(phase);
           showFailure(problem);
@@ -232,7 +234,7 @@ export function Studio({ initial, request, verifyStarter, back, save }: Props) {
             setCode(false);
             setChat(false);
             showLive(state);
-            setStatus("正在自动验收");
+            setStatus(rechecking ? "响应超时，重新验收" : "正在自动验收");
           });
           const host = testHost.current!;
           try {

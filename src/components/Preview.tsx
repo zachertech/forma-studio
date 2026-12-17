@@ -1,3 +1,4 @@
+import { browserDeadline } from "@/lib/idle";
 import { useEffect, useRef, useState } from "react";
 import { projects, type AppData } from "@/lib/projects";
 import { canvasIssue } from "@/lib/canvas";
@@ -27,12 +28,14 @@ export function Preview({
     let active = true,
       finished = false;
     let timer: ReturnType<typeof setTimeout>;
+    let deadline: ReturnType<typeof browserDeadline> | undefined;
     let observer: ResizeObserver | undefined;
     const hasCanvas = /<canvas\b/i.test(html);
     let ready = false,
       measured = !hasCanvas;
     const complete = () => {
       if (!finished && ready && measured && handlers.current.check) {
+        deadline?.stop();
         clearTimeout(timer);
         timer = setTimeout(() => finish(""), hasCanvas ? 200 : 550);
       }
@@ -41,6 +44,7 @@ export function Preview({
     function finish(issue: string) {
       if (!active || finished) return;
       finished = true;
+      deadline?.stop();
       clearTimeout(timer);
       if (handlers.current.check) handlers.current.check(issue);
       else if (issue) handlers.current.onIssue?.(issue);
@@ -91,7 +95,7 @@ export function Preview({
       if (!active) return;
       window.addEventListener("message", receive);
       if (handlers.current.check)
-        timer = setTimeout(() => finish("预览加载超时"), 5000);
+        deadline = browserDeadline(() => finish("预览加载超时"));
       // A newly mounted iframe may still have its 300px default width or
       // be hidden behind the code tab. Wait for a real layout before running JS.
       observer = new ResizeObserver(([entry]) => {
@@ -106,14 +110,12 @@ export function Preview({
       .read(projectId)
       .then(load)
       .catch(() => {
-        if (active)
-          handlers.current.onIssue?.(
-            "无法读取应用数据，请检查浏览器存储权限。",
-          );
+        if (active) finish("无法读取应用数据，请检查浏览器存储权限。");
       });
     return () => {
       active = false;
       observer?.disconnect();
+      deadline?.stop();
       clearTimeout(timer);
       window.removeEventListener("message", receive);
     };
