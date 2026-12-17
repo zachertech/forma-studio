@@ -697,3 +697,28 @@
     width: 33px;
   }
 }
+.probe.phoneProbe {
+  width: 390px;
+  height: 506px;
+}
+.sourceEditor {
+  margin: 12px 0;
+  height: min(65dvh, 710px);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0e101c;
+  color: #cbd7ff;
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+.sourceEditor:focus {
+  border-color: var(--accent);
+}
+.sourceEditor + .alert {
+  margin-bottom: 12px;
+}

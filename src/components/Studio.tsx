@@ -29,6 +29,7 @@ import { Building } from "./Building";
 import { describe, scenarioFrom, type Receipt } from "@/lib/scenario";
 import { verify } from "@/lib/verify";
 import { Proof, Playback, type PlaybackTarget } from "./Playback";
+import { SourceEditor } from "./SourceEditor";
 import { Preview } from "./Preview";
 
 type Props = {
@@ -37,7 +38,12 @@ type Props = {
   back: () => void;
   save: (p: Project) => void;
 };
-type Probe = { html: string; id: string; finish: (error: string) => void };
+type Probe = {
+  html: string;
+  id: string;
+  compact: boolean;
+  finish: (error: string) => void;
+};
 export function Studio({ initial, request, back, save }: Props) {
   const [project, setProject] = useState(initial);
   const [text, setText] = useState("");
@@ -55,6 +61,7 @@ export function Studio({ initial, request, back, save }: Props) {
   }>();
   const [history, setHistory] = useState(false);
   const [rename, setRename] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [code, setCode] = useState(false);
   const [copied, setCopied] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -126,6 +133,31 @@ export function Studio({ initial, request, back, save }: Props) {
     setCode(false);
     setChat(false);
   }
+  async function checkStartup(html: string, signal: AbortSignal) {
+    // Different viewport sizes expose different canvas layout failures.
+    for (const compact of /<canvas\b/i.test(html) ? [false, true] : [false]) {
+      signal.throwIfAborted();
+      try {
+        const issue = await new Promise<string>((resolve, reject) => {
+          const abort = () => reject(signal.reason);
+          signal.addEventListener("abort", abort, { once: true });
+          setProbe({
+            html,
+            compact,
+            id: crypto.randomUUID(),
+            finish: (message) => {
+              signal.removeEventListener("abort", abort);
+              resolve(message);
+            },
+          });
+        });
+        if (issue) return issue;
+      } finally {
+        setProbe(undefined);
+      }
+    }
+    return "";
+  }
   async function generate(prompt: string) {
     if (abort.current || review !== undefined) return;
     const ctrl = new AbortController();
@@ -170,15 +202,7 @@ export function Studio({ initial, request, back, save }: Props) {
         html = build.html;
         contract = build.plan;
         setStatus("正在检查应用");
-        diagnostic = await new Promise<string>((finish, reject) => {
-          ctrl.signal.addEventListener(
-            "abort",
-            () => reject(ctrl.signal.reason),
-            { once: true },
-          );
-          setProbe({ html, id: crypto.randomUUID(), finish });
-        });
-        setProbe(undefined);
+        diagnostic = await checkStartup(html, ctrl.signal);
         ctrl.signal.throwIfAborted();
         let receipt: Receipt | undefined;
         if (!diagnostic && contract) {
@@ -257,7 +281,7 @@ export function Studio({ initial, request, back, save }: Props) {
             );
           return;
         }
-        throw Error("自动修复后仍未通过启动检查。请尝试拆分需求。");
+        throw Error("自动修复后仍未通过启动检查。" + diagnostic);
       }
     } catch (e) {
       setText(prompt);
@@ -605,6 +629,16 @@ export function Studio({ initial, request, back, save }: Props) {
               </span>
             )}
             <div className="inline">
+              {showingCode && version && !busy && review === undefined && (
+                <button
+                  className="ic"
+                  title="编辑代码"
+                  aria-label="编辑代码"
+                  onClick={() => setEditing(true)}
+                >
+                  <PenLine />
+                </button>
+              )}
               {showingCode ? (
                 <button
                   className="ic"
@@ -731,8 +765,28 @@ export function Studio({ initial, request, back, save }: Props) {
           key={probe.id}
           html={probe.html}
           projectId={project.id}
+          compact={probe.compact}
           check={probe.finish}
           onIssue={probe.finish}
+        />
+      )}
+      {editing && (
+        <SourceEditor
+          version={version}
+          check={checkStartup}
+          close={() => setEditing(false)}
+          save={(html, receipt) => {
+            append(
+              html,
+              "手动编辑代码",
+              receipt
+                ? "代码已更新，已通过列出的交互检查。"
+                : "代码已更新，仅通过启动检查，请手动试用。",
+              receipt,
+            );
+            setIssue("");
+            setEditing(false);
+          }}
         />
       )}
       {playback && <Playback target={playback} close={() => play(undefined)} />}

@@ -1,3 +1,4 @@
+import { canvasCheck } from "./canvas";
 import { rehearsalScript, type Rehearsal } from "./rehearsal";
 import type { AppData } from "./projects";
 
@@ -32,7 +33,7 @@ export function previewSource(
    const link=e.target.closest?.('a')
    if(link&&!link.getAttribute('href')?.startsWith('#'))e.preventDefault()
  },true)
- ${run ? rehearsalScript(run) : ""}
+ ${run ? rehearsalScript(run) : /<canvas\b/i.test(html) ? canvasCheck : ""}
  })()
  </script>` + html.replace(/<!doctype[^>]*>/i, "")
   );

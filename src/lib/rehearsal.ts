@@ -14,6 +14,8 @@ export function rehearsalScript(run: Rehearsal) {
     const steps=plan.steps, tests=steps.filter(s=>s[0]==="expect");
     function visible(el) {
       if(!el || !el.getClientRects().length) return false;
+      const box=el.getBoundingClientRect();
+      if(box.width<1 || box.height<1)return false;
       for(let p=el;p;p=p.parentElement){
         const css=getComputedStyle(p);
         if(css.visibility!=='visible' || Number(css.opacity)===0 || css.clipPath==='inset(50%)')return false;
