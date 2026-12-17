@@ -303,3 +303,200 @@
     grid-template-rows: minmax(0, 1fr) minmax(0, min(280px, 43dvh));
   }
 }
+
+.reportCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #76e5ca0c, #b7b9f104);
+}
+.reportCard.unconfirmed {
+  background: #ffb84f0a;
+}
+.reportTop,
+.reportLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.reportTop > svg {
+  width: 17px;
+  height: 17px;
+  color: #80ddbd;
+}
+.unconfirmed .reportTop > svg,
+.reportCard .reportError {
+  color: #ffbb84;
+}
+.reportGoal {
+  display: block;
+  color: #e3e5f2;
+  line-height: 1.55;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.reportLine {
+  color: #a5abc2;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.reportLine em {
+  font-style: normal;
+  color: #d9dced;
+  text-align: right;
+}
+.reportLine:first-of-type,
+.reportGoal + .reportLine {
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+.reportCard small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.runOld {
+  margin-top: 10px;
+}
+.liveSteps {
+  padding: 14px;
+  background: #cdccff07;
+  border: 1px solid #c0bcfe1c;
+  border-radius: 14px;
+}
+.liveSteps h3 {
+  font-size: 14px;
+}
+.liveSteps ol {
+  margin: 0;
+  font-size: 13px;
+  gap: 8px;
+}
+.liveSteps svg {
+  width: 16px;
+  height: 16px;
+}
+.testStage:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.liveFrame {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  background: #151522;
+}
+.testCaption {
+  background: #201e33;
+}
+.testCaption > div {
+  padding: 14px 18px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.testCaption b,
+.testCaption svg {
+  color: #c2afff;
+}
+.testCaption span,
+.testCaption small {
+  color: var(--muted);
+}
+.testCaption strong {
+  font-weight: 500;
+  color: #f9f7ff;
+  overflow-wrap: anywhere;
+}
+.testCaption small {
+  margin-left: auto;
+}
+.testCaption progress {
+  height: 3px;
+  width: 100%;
+  display: block;
+  border: none;
+  accent-color: #a48dfd;
+}
+.testCaption progress::-webkit-progress-bar {
+  background: #312c47;
+}
+.testCaption progress::-webkit-progress-value {
+  background: #b2a1ff;
+  transition: width 0.16s;
+}
+.repairNote {
+  display: grid;
+  gap: 5px;
+  color: #ffc98c;
+  background: #f1934120;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.repairNote span {
+  font-size: 12px;
+  color: #ddd2d3;
+  line-height: 1.5;
+}
+@media (max-width: 780px) {
+  .testCaption small {
+    display: none;
+  }
+  .testCaption > div {
+    gap: 6px;
+    padding: 9px;
+    font-size: 12px;
+  }
+  .testCaption .ic {
+    margin-left: auto;
+  }
+  .testCaption strong {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .liveSteps .eyebrow {
+    display: flex;
+  }
+}
+.mobileReport {
+  display: none;
+}
+@media (max-width: 780px) {
+  .mobileReport {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    padding: 8px 14px;
+    color: #92eacb;
+    background: #76e5ca0a;
+  }
+  .mobileReport.failed {
+    color: #ffbb84;
+  }
+  .mobileReport span:last-child {
+    display: flex;
+    align-items: center;
+    color: #dbd6ff;
+    gap: 2px;
+  }
+  .mobileReport svg {
+    height: 14px;
+    width: 14px;
+  }
+  .tools:has(+ .mobileReport) .checkAction {
+    display: none;
+  }
+  .tools .checkAction::after {
+    content: "回放";
+  }
+}

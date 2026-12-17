@@ -12,6 +12,7 @@ export function rehearsalScript(run: Rehearsal) {
     const {plan,pace,reloading}=${config};
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const steps=plan.steps, tests=steps.filter(s=>s[0]==="expect");
+    const finalStart=steps.reduce((start,[op],i)=>op==='expect'?start:i+1,0);
     function visible(el) {
       if(!el || !el.getClientRects().length) return false;
       const box=el.getBoundingClientRect();
@@ -53,10 +54,21 @@ export function rehearsalScript(run: Rehearsal) {
     }
     try{
       await wait(pace);
+      if(plan.kind){
+        const content=document.body;
+        if(!content || (!content.innerText.trim() && !Array.from(content.querySelectorAll("img,svg,canvas,video")).some(visible))) return send("blocked","未找到可见页面内容");
+        point(content);
+        await wait(pace);send('step',1);
+        if(document.documentElement.scrollWidth>innerWidth+2)return send('blocked','内容超出窗口宽度');
+        await wait(pace);send('step',2);
+        if(plan.kind==="missing")return send("blocked","没有可执行的交互步骤，请为可见控件和结果设置 id 并补充验收步骤");
+        return send('checked',{});
+      }
+      const before=new Map(values);
       if(!reloading && tests.length && tests.every(matches))return send('blocked','初始画面已含全部预期文字，无法证明操作生效');
       for(let i=0;i<steps.length;i++){
         const [op,id,text]=steps[i];
-        if(reloading && op!=='expect')continue;
+        if(reloading && i<finalStart)continue;
         let el=find(id);
         for(let retry=0;retry<8&&(!el||(op==='expect'&&!matches(steps[i])));retry++){
           await wait(75);el=find(id);
@@ -66,6 +78,7 @@ export function rehearsalScript(run: Rehearsal) {
         if(op==='fill'){
           if(!el.matches('input:not([type=password]):not([type=file]),textarea,select')||el.disabled||el.readOnly)return send('blocked','输入框不可用');
           el.value=text;
+          if(el.value!==text)return send('blocked','输入框未接受测试值');
           el.dispatchEvent(new Event('input',{bubbles:true}));
           el.dispatchEvent(new Event('change',{bubbles:true}));
         }else if(op==='click'){
@@ -78,6 +91,10 @@ export function rehearsalScript(run: Rehearsal) {
         }
         await wait(reloading?Math.floor(pace/2):pace);
         if(!reloading)send('step',i+1);
+      }
+      if(reloading && !consumed.size) return send("blocked","应用没有读取传入的测试记录");
+      if(!reloading && plan.reload && !Array.from(values).some(([key,value])=>before.get(key)!==value)){
+        return send("checked",{});
       }
       send('checked',Object.fromEntries(values));
     }catch{ send('blocked','控件操作发生异常') }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  migrationPath,
   scenarioFrom,
   withPlan,
   describe,
@@ -72,7 +73,7 @@ test("every starter defines a bounded path and a relevant reload policy", () => 
     assert.equal(scenario.reload, example.name !== "专注时钟");
     assert.equal(
       describe(scenario, true).length,
-      scenario.steps.length + (scenario.reload ? 2 : 0),
+      scenario.steps.length + (scenario.reload ? 3 : 0),
     );
   }
 });
@@ -103,4 +104,45 @@ test("normalize a redundant reload while preserving the exact numeric expectatio
   assert.deepEqual(check(progress)?.steps, [click, expect, progress]);
   assert.equal(check(["expect", "progress", "13%"]), undefined);
   assert.equal(check(progress, false), undefined);
+});
+
+test("retains intermediate checks for games and rechecks the final state on reload", () => {
+  const journey: Scenario = {
+    goal: "得分后重玩",
+    steps: [
+      ["click", "jump", "跳跃"],
+      ["expect", "score", "1"],
+      ["click", "restart", "重玩"],
+      ["expect", "score", "0"],
+      ["expect", "best", "1"],
+    ],
+    reload: true,
+  };
+  assert.deepEqual(scenarioFrom(withPlan(page, journey)), journey);
+  assert.deepEqual(describe(journey, true).slice(-3), [
+    "重新加载，复查结果",
+    "旧版写入测试记录",
+    "新版读回旧版记录",
+  ]);
+});
+
+test("migration checks the named record before deletion while ordinary reload still checks the full flow", () => {
+  const journey: Scenario = {
+    goal: "添加并移除",
+    reload: true,
+    steps: [
+      ["fill", "name", "小麦"],
+      ["click", "add", "加入"],
+      ["expect", "list", "小麦"],
+      ["expect", "count", "1"],
+      ["click", "remove", "移除"],
+      ["expect", "count", "0"],
+    ],
+  };
+  const { path, value } = migrationPath(journey);
+  assert.equal(value, "小麦");
+  assert.deepEqual(path.steps, journey.steps.slice(0, 4));
+  assert.equal(journey.steps.length, 6);
+  assert.match(describe(journey, true).at(-1)!, /小麦/);
+  assert.equal(migrationPath(path).path, path);
 });

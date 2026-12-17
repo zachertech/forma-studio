@@ -9,6 +9,7 @@ export default function Page() {
   const [current, setCurrent] = useState<{
     project: Project;
     prompt?: string;
+    verifyStarter?: boolean;
   }>();
   const [warning, setWarning] = useState("");
   const [mine, setMine] = useState(false);
@@ -40,9 +41,10 @@ export default function Page() {
     projects.save(project).catch(error);
   }
   function open(project: Project, prompt?: string) {
-    if (!list.some((p) => p.id === project.id) && !prompt) save(project);
+    const verifyStarter = !list.some((p) => p.id === project.id) && !prompt;
+    if (verifyStarter) save(project);
     history.pushState(null, "", "#project/" + project.id);
-    setCurrent({ project, prompt });
+    setCurrent({ project, prompt, verifyStarter });
     window.scrollTo(0, 0);
   }
   function back() {
@@ -63,6 +65,7 @@ export default function Page() {
           key={current.project.id}
           initial={current.project}
           request={current.prompt}
+          verifyStarter={current.verifyStarter}
           back={back}
           save={save}
         />

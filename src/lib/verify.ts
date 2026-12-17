@@ -1,11 +1,12 @@
 import { previewSource, isAppData } from "./sandbox";
 import type { AppData } from "./projects";
-import type { Scenario, Result } from "./scenario";
+import { migrationPath, type Scenario, type Result } from "./scenario";
 
 type Options = {
   signal: AbortSignal;
   host?: HTMLElement;
   previous?: string;
+  pace?: number;
   progress?: (index: number) => void;
 };
 
@@ -17,24 +18,31 @@ export async function verify(
   options: Options,
 ): Promise<Result> {
   const { signal, host, progress, previous } = options;
-  const n = plan.steps.length;
+  const n = plan.kind ? 2 : plan.steps.length;
   let index = 0;
+  let legacyKeys: string[] | undefined;
   function advance() {
     index++;
     progress?.(index);
   }
 
-  async function pass(source: string, data?: AppData, background = false) {
+  async function pass(
+    source: string,
+    data?: AppData,
+    background = false,
+    journey = plan,
+  ) {
     signal.throwIfAborted();
     const reloading = data !== undefined;
-    const visible = background ? undefined : host;
-    const pace = visible ? 690 : 160;
+    const visible = host;
+    const pace = visible ? (background ? 350 : (options.pace ?? 650)) : 160;
     const nonce = crypto.randomUUID();
     // The previous build is only used to produce records. A rendering
     // defect there should not prevent a new build from fixing that defect.
     const path = background
-      ? { ...plan, steps: plan.steps.filter(([op]) => op !== "expect") }
-      : plan;
+      ? { ...journey, steps: journey.steps.filter(([op]) => op !== "expect") }
+      : journey;
+    const total = plan.kind ? 2 : path.steps.length;
     const iframe = document.createElement("iframe");
     iframe.className = visible ? "playback" : "probe";
     iframe.title = visible ? "验收沙箱" : "后台验收";
@@ -69,12 +77,18 @@ export async function verify(
         )
           return;
         const { type, payload } = e.data;
-        if (type === "error") return done("执行时出现脚本错误");
+        if (type === "error") {
+          // Only synthetic data exists in this frame. A concise exception
+          // helps the model fix errors that occur after a real action.
+          const detail =
+            typeof payload === "string" ? payload.trim().slice(0, 120) : "";
+          return done("执行时出现脚本错误" + (detail ? " · " + detail : ""));
+        }
         if (
           type === "step" &&
           !reloading &&
           payload === completed + 1 &&
-          payload <= path.steps.length
+          payload <= total
         ) {
           completed++;
           if (!background) advance();
@@ -84,8 +98,7 @@ export async function verify(
             typeof payload === "string" ? payload.slice(0, 100) : "操作失败",
           );
         if (type === "checked") {
-          if (!reloading && completed !== path.steps.length)
-            return done("操作步骤不完整");
+          if (!reloading && completed !== total) return done("操作步骤不完整");
           if (!isAppData(payload)) return done("测试数据超出限制");
           done(undefined, payload);
         }
@@ -111,10 +124,16 @@ export async function verify(
       // A renamed storage key passes a clean save/reload cycle. Replay the
       // previous version separately, then open its data in the candidate.
       if (previous) {
-        const legacy = await pass(previous, undefined, true);
+        const { path } = migrationPath(plan);
+        const legacy = await pass(previous, undefined, true, path);
         if (!Object.keys(legacy).length)
           throw Error("上一版未生成可复查的记录");
-        await pass(html, legacy);
+        // Use only key names observed in this synthetic run, never real project data.
+        legacyKeys = Object.keys(legacy)
+          .filter((k) => /^[a-zA-Z0-9_.:-]{1,60}$/.test(k))
+          .slice(0, 4);
+        advance();
+        await pass(html, legacy, false, path);
         advance();
       }
     }
@@ -125,6 +144,7 @@ export async function verify(
     return {
       passed: false,
       index,
+      legacyKeys,
       reason: (index > n ? "旧版记录检查失败，" : "") + reason,
     };
   }

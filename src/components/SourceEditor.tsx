@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle } from "lucide-react";
 import { parseBuild, MAX_HTML } from "@/lib/generate";
 import type { Version } from "@/lib/projects";
-import { scenarioFrom, type Receipt } from "@/lib/scenario";
+import { contractOf } from "@/lib/build";
+import { fallbackPlan, type Receipt } from "@/lib/scenario";
 import { verify } from "@/lib/verify";
 import { Modal } from "./UI";
 
@@ -32,8 +33,9 @@ export function SourceEditor({ version, check, save, close }: Props) {
     setBusy(true);
     setError("");
     try {
-      const locked = version.receipt?.plan ?? scenarioFrom(version.html);
-      const { html, plan } = parseBuild(draft, locked);
+      const locked = contractOf(version);
+      const { html, plan: found } = parseBuild(draft, locked);
+      const plan = found ?? fallbackPlan(html);
       if (html === version.html) throw Error("未检测到源码变化。");
       const issue = await check(html, signal);
       signal.throwIfAborted();
@@ -50,7 +52,12 @@ export function SourceEditor({ version, check, save, close }: Props) {
         });
         signal.throwIfAborted();
         if (!result.passed) throw Error(result.reason || "交互检查未通过");
-        receipt = { plan, result, previousId: previous?.id };
+        receipt = {
+          plan,
+          result,
+          previousId: previous?.id,
+          checkedAt: Date.now(),
+        };
       }
       save(html, receipt);
     } catch (e) {

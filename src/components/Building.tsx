@@ -37,7 +37,7 @@ export function Building({ status, source, viewCode, compact, goal }: Props) {
   if (compact)
     return (
       <div className="pipeline">
-        {["连接模型", "生成代码", "运行检查"].map((s, i) => (
+        {["连接模型", "生成代码", "自动验收与修复"].map((s, i) => (
           <div
             key={s}
             className={i === step ? "working" : i < step ? "done" : ""}
@@ -55,7 +55,11 @@ export function Building({ status, source, viewCode, compact, goal }: Props) {
             {i === step && <small>{seconds} 秒</small>}
           </div>
         ))}
-        {target && <p className="scenario">本轮验收 · {target}</p>}
+        <p className="scenario">
+          {target
+            ? "本轮验收 · " + target
+            : "代码生成后将自动检查，失败时尝试修复一次。"}
+        </p>
         {!!source && (
           <button onClick={viewCode}>
             <Code2 />

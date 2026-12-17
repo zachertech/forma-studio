@@ -92,3 +92,33 @@ test("compatible streaming route forwards edits and does not leak provider diagn
   assert.match(error, /API Key/);
   assert.doesNotMatch(error, /only-in-tests/);
 });
+test("supplemental QA requests require source and use a bounded JSON response", async (t) => {
+  process.env.OPENAI_API_KEY = "only-in-tests";
+  process.env.OPENAI_BASE_URL = "https://api.openai.com/v1";
+  const payload = { mode: "scenario", prompt: "保存计数" };
+  const html = "<html><body><button>Count</button></body></html>";
+  const fake = t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      const input = JSON.parse(String(init.body));
+      assert.equal(input.max_completion_tokens, 900);
+      assert.equal(input.response_format.type, "json_object");
+      assert.equal(JSON.parse(input.messages[1].content).source, html);
+      return Response.json({ choices: [{ message: { content: "{}" } }] });
+    },
+  );
+  assert.equal((await POST(request(payload))).status, 400);
+  assert.equal(
+    (await POST(request({ ...payload, html, mode: "arbitrary" }))).status,
+    400,
+  );
+  assert.equal(
+    (await POST(request({ ...payload, html, baseline: "not expected" })))
+      .status,
+    400,
+  );
+  const response = await POST(request({ ...payload, html }));
+  assert.equal(response.status, 200);
+  assert.equal(fake.mock.callCount(), 1);
+});

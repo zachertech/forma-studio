@@ -12,6 +12,7 @@ export type Project = {
   id: string;
   name: string;
   versions: Version[];
+  candidate?: { html: string; prompt: string; receipt: Receipt };
   updated: number;
 };
 export type AppData = Record<string, string>;
