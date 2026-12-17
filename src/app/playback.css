@@ -1,0 +1,305 @@
+.gallery .checkAction {
+  gap: 0;
+}
+.gallery .checkAction svg {
+  margin-right: 6px;
+}
+.checkAction {
+  padding: 7px 12px;
+  background: #b9a4ff13;
+  color: #cfc4ff;
+  font-size: 13px;
+  border: 1px solid #bdabff3b;
+  border-radius: 30px;
+}
+.checkAction:hover {
+  background: #b9a4ff24;
+}
+.checkAction svg {
+  width: 16px;
+}
+.proof {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  gap: 11px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #77dcbc0a;
+  border: 1px solid #7cd8c229;
+  white-space: normal;
+}
+.proof > svg,
+.checklist .pass svg {
+  color: #80ddbd;
+}
+.proof b {
+  color: #92eacb;
+  font-weight: 550;
+  font-size: 13px;
+  display: block;
+}
+.proof small {
+  display: block;
+  color: #bbbed1;
+  font-size: 12px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.proof:hover {
+  border-color: #85debc69;
+}
+.proof .play {
+  margin-left: auto;
+  white-space: nowrap;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #d4d7e8;
+  font-size: 12px;
+}
+.play svg {
+  width: 14px;
+}
+.unconfirmed {
+  background: #ffe3b408;
+  border-color: #ecbb8838;
+}
+.unconfirmed b,
+.unconfirmed > svg,
+.checklist .fail,
+.checklist [role="status"].reason {
+  color: #ffc493;
+}
+.replay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 285px;
+  gap: 16px;
+  margin: 12px 0;
+  height: min(68dvh, 650px);
+}
+.playground {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #10111d;
+  isolation: isolate;
+}
+.playback {
+  border: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  color-scheme: light;
+  background: white;
+  pointer-events: none;
+}
+.checklist {
+  padding: 15px 8px 13px;
+  display: flex;
+  flex-flow: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.checklist .eyebrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--accent);
+  font-size: 13px;
+}
+.checklist h3 {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 10px 0 4px;
+}
+.checklist ol {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+  padding: 10px 0;
+  margin-bottom: 18px;
+}
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #9496ad;
+}
+.checklist li.active {
+  color: var(--ink);
+}
+.checklist .pass {
+  color: #cbcede;
+}
+.checklist i {
+  width: 10px;
+  height: 10px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #727393;
+  flex-shrink: 0;
+}
+.checklist details {
+  margin: 0 0 15px;
+}
+.checklist summary {
+  justify-content: start;
+  display: list-item;
+  font-size: 13px;
+}
+.checklist [role="status"] {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: #bdbee0;
+  font-size: 13px;
+}
+.repairCard {
+  margin-top: 20px;
+  padding: 12px 14px;
+  background: #ffc58f0a;
+  border-radius: 15px;
+  border: 1px solid #ffc58f33;
+}
+.repairCard b {
+  font-weight: 550;
+  color: #ffcfab;
+}
+.repairCard p {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  color: #cbccdc;
+}
+.repairCard .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  justify-content: start;
+}
+.repairCard button {
+  font-size: 13px;
+  padding: 7px 11px;
+}
+.pipeline .scenario,
+.building .scenario {
+  font-size: 13px;
+  display: flex;
+  gap: 8px;
+  max-width: 92%;
+  text-align: left;
+  align-items: center;
+  color: #c2b7f1;
+  overflow-wrap: anywhere;
+}
+.building .scenario {
+  margin-top: 14px;
+}
+@media (max-width: 780px) {
+  .replay {
+    height: min(72dvh, 760px);
+    grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: 100%;
+    gap: 10px;
+  }
+  .checklist {
+    padding: 0 5px 5px;
+  }
+  .checklist .eyebrow {
+    display: none;
+  }
+  .checklist h3 {
+    font-size: 15px;
+    margin: 0;
+  }
+  .checklist ol {
+    gap: 7px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .checklist [role="status"] {
+    padding-top: 8px;
+  }
+  .demoFooter small {
+    line-height: 1.45;
+  }
+  .tools .checkAction {
+    padding: 6px;
+    border-radius: 8px;
+  }
+  .tools .checkAction span {
+    display: none;
+  }
+}
+@media (max-height: 580px) {
+  .building .scenario {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .gallery .checkAction span {
+    display: none;
+  }
+  .gallery .checkAction {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .gallery .checkAction svg {
+    width: 14px;
+    margin-right: 4px;
+  }
+}
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  background: #0e0e1b;
+  border-radius: 12px;
+  gap: 2px;
+}
+.modes button {
+  border-radius: 9px;
+  color: #aaaec2;
+  font-size: 13px;
+  padding: 8px 3px;
+  gap: 5px;
+}
+.modes button svg {
+  width: 15px;
+  height: 15px;
+}
+.modes button[aria-pressed="true"] {
+  background: #282b3b;
+  color: #a5edd4;
+}
+.modes button:last-child[aria-pressed="true"] {
+  background: #382d2d;
+  color: #ffcb9c;
+}
+.modes button:hover {
+  color: white;
+}
+@media (max-width: 780px) {
+  .modes button {
+    padding: 6px;
+  }
+  .modes + h3 {
+    font-size: 14px;
+    margin: 6px 0 0;
+  }
+  .checklist:has(.modes) ol {
+    gap: 4px;
+    margin-bottom: 6px;
+    padding: 3px 0;
+    font-size: 12px;
+  }
+  .checklist:has(.modes) [role="status"] {
+    padding-top: 5px;
+    font-size: 12px;
+  }
+  .replay:has(.modes) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, min(280px, 43dvh));
+  }
+}

@@ -1,0 +1,790 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  FlaskConical,
+  PanelLeft,
+  ChevronRight,
+  CircleCheck,
+  Check,
+  ChevronLeft,
+  Code2,
+  Copy,
+  Download,
+  Eye,
+  History,
+  LoaderCircle,
+  Maximize2,
+  Minimize2,
+  Monitor,
+  PenLine,
+  RefreshCw,
+  RotateCcw,
+  Smartphone,
+  X,
+} from "lucide-react";
+import { makeVersion, type Project } from "@/lib/projects";
+import { readCompletion, parseBuild, storageHint } from "@/lib/generate";
+import { Composer, Logo, Modal } from "./UI";
+import { Building } from "./Building";
+import { describe, scenarioFrom, type Receipt } from "@/lib/scenario";
+import { verify } from "@/lib/verify";
+import { Proof, Playback, type PlaybackTarget } from "./Playback";
+import { Preview } from "./Preview";
+
+type Props = {
+  initial: Project;
+  request?: string;
+  back: () => void;
+  save: (p: Project) => void;
+};
+type Probe = { html: string; id: string; finish: (error: string) => void };
+export function Studio({ initial, request, back, save }: Props) {
+  const [project, setProject] = useState(initial);
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState("");
+  const [issue, setIssue] = useState("");
+  const [runtime, setRuntime] = useState("");
+  const [source, setSource] = useState("");
+  const [status, setStatus] = useState("");
+  const [probe, setProbe] = useState<Probe>();
+  const [playback, play] = useState<PlaybackTarget>();
+  const [candidate, stageCandidate] = useState<{
+    html: string;
+    prompt: string;
+    receipt: Receipt;
+  }>();
+  const [history, setHistory] = useState(false);
+  const [rename, setRename] = useState(false);
+  const [code, setCode] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [collapsed, collapse] = useState(false);
+  const [full, setFull] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [review, setReview] = useState<number>();
+  const [chat, setChat] = useState(!initial.versions.length);
+  const abort = useRef<AbortController | null>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const stream = useRef<HTMLPreElement>(null);
+  const versions = project.versions;
+  const index = review ?? versions.length - 1;
+  const version = versions[index];
+  const busy = !!pending;
+  const plan =
+    version?.receipt?.plan ?? (version && scenarioFrom(version.html));
+  function replay(html: string, label: string, receipt?: Receipt, id?: string) {
+    const scenario = receipt?.plan ?? scenarioFrom(html);
+    if (scenario)
+      play({
+        html,
+        label,
+        plan: scenario,
+        report:
+          id && !busy
+            ? (result) => {
+                const next = versions.map((v) =>
+                  v.id !== id
+                    ? v
+                    : { ...v, receipt: { ...receipt, plan: scenario, result } },
+                );
+                commit({ ...project, versions: next });
+              }
+            : candidate && receipt === candidate.receipt
+              ? (result) => {
+                  stageCandidate({
+                    ...candidate,
+                    receipt: { ...candidate.receipt, result },
+                  });
+                }
+              : undefined,
+        repaired: receipt?.repaired,
+        previous: versions.find((v) => v.id === receipt?.previousId)?.html,
+      });
+  }
+  function commit(next: Project) {
+    setProject(next);
+    save(next);
+  }
+  function append(
+    html: string,
+    prompt: string,
+    note: string,
+    receipt?: Receipt,
+  ) {
+    const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
+    const v = makeVersion(prompt, html, note);
+    if (receipt) v.receipt = receipt;
+    stageCandidate(undefined);
+    commit({
+      ...project,
+      name: !versions.length && title ? title.slice(0, 42) : project.name,
+      versions: [...versions, v],
+      updated: v.created,
+    });
+    setRuntime("");
+    setReview(undefined);
+    setCode(false);
+    setChat(false);
+  }
+  async function generate(prompt: string) {
+    if (abort.current || review !== undefined) return;
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    setText("");
+    setCode(false);
+    setPending(prompt);
+    stageCandidate(undefined);
+    setIssue("");
+    setSource("");
+    setStatus("正在连接模型");
+    setRuntime("");
+    try {
+      let html = version?.html || "",
+        diagnostic = "";
+      // Preserve the previous test across edits and retries, even if the model
+      // drops it from the next document.
+      let contract = plan;
+      let repaired = "";
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify({ prompt, html, diagnostic }),
+        });
+        if (!response.ok || !response.body)
+          throw Error(
+            (await response.json().catch(() => null))?.message ||
+              "服务暂时不可用，请重试。",
+          );
+
+        let raw = "";
+        for await (const delta of readCompletion(response.body)) {
+          ctrl.signal.throwIfAborted();
+          raw += delta;
+          setSource(raw);
+          setStatus(attempt ? "正在尝试修复" : "正在生成应用");
+        }
+        ctrl.signal.throwIfAborted();
+        const build = parseBuild(raw, contract);
+        html = build.html;
+        contract = build.plan;
+        setStatus("正在检查应用");
+        diagnostic = await new Promise<string>((finish, reject) => {
+          ctrl.signal.addEventListener(
+            "abort",
+            () => reject(ctrl.signal.reason),
+            { once: true },
+          );
+          setProbe({ html, id: crypto.randomUUID(), finish });
+        });
+        setProbe(undefined);
+        ctrl.signal.throwIfAborted();
+        let receipt: Receipt | undefined;
+        if (!diagnostic && contract) {
+          const previous =
+            plan?.reload && version?.receipt?.result.passed !== false
+              ? version
+              : undefined;
+          const labels = describe(contract, !!previous);
+          const result = await verify(html, contract, {
+            signal: ctrl.signal,
+            previous: previous?.html,
+            progress: (i) =>
+              setStatus(
+                i > contract!.steps.length && previous
+                  ? "正在验证旧版记录"
+                  : i >= contract!.steps.length && contract!.reload
+                    ? "正在复查保存结果"
+                    : "正在验收交互",
+              ),
+          });
+          ctrl.signal.throwIfAborted();
+          receipt = {
+            plan: contract,
+            result,
+            repaired: repaired || undefined,
+            previousId: previous?.id,
+          };
+          if (!result.passed) {
+            const hint =
+              previous && result.index > contract.steps.length
+                ? storageHint(previous.html)
+                : "";
+            diagnostic = (
+              "验收失败，第" +
+              (result.index + 1) +
+              "步 " +
+              (labels[result.index] ?? "完成检查") +
+              "。" +
+              result.reason +
+              "。保持验收步骤和目标 id，修复实现。" +
+              hint
+            ).slice(0, 500);
+          }
+        }
+        if (!diagnostic) {
+          append(
+            html,
+            prompt,
+            receipt
+              ? plan
+                ? "改动已完成，原有操作已复验。"
+                : "应用已生成，可以试用或回放验收过程。"
+              : "启动检查通过。请手动确认交互与保存。",
+            receipt,
+          );
+          return;
+        }
+        if (!attempt) {
+          repaired = diagnostic;
+          setStatus("发现问题，正在修复");
+          setSource("");
+          continue;
+        }
+        if (receipt) {
+          if (version) {
+            stageCandidate({ html, prompt, receipt });
+            setChat(true);
+            collapse(false);
+            setFull(false);
+          } else
+            append(
+              html,
+              prompt,
+              "应用已启动，但部分操作未通过验收。请回放检查并继续调整。",
+              receipt,
+            );
+          return;
+        }
+        throw Error("自动修复后仍未通过启动检查。请尝试拆分需求。");
+      }
+    } catch (e) {
+      setText(prompt);
+      setIssue(
+        ctrl.signal.aborted
+          ? "已停止，本次改动未保存。"
+          : e instanceof Error && !(e instanceof TypeError)
+            ? e.message
+            : "网络连接中断，请重试。",
+      );
+      setChat(true);
+      collapse(false);
+      setFull(false);
+    } finally {
+      setPending("");
+      setStatus("");
+      setProbe(undefined);
+      setSource("");
+      abort.current = null;
+    }
+  }
+  useEffect(() => {
+    // Schedule the initial submission after React's development effect rehearsal.
+    const timer = setTimeout(() => {
+      if (request) generate(request);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      abort.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [versions.length, pending, issue, candidate]);
+  useEffect(() => {
+    if (source && stream.current)
+      stream.current.scrollTop = stream.current.scrollHeight;
+  }, [source, code]);
+  useEffect(() => {
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") setFull(false);
+    }
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  function restore() {
+    append(
+      version.html,
+      "恢复到 v" + (index + 1),
+      "已恢复应用代码，保留当前应用数据。",
+      version.receipt,
+    );
+  }
+  function download() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([version.html], { type: "text/html" }),
+    );
+    a.download =
+      project.name.replace(/[^\p{L}\p{N} -]/gu, "_") +
+      "-v" +
+      (index + 1) +
+      ".html";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const showingCode = code;
+  function viewCode() {
+    setCode(true);
+    setChat(false);
+  }
+  const visibleCode = busy && source ? source : version?.html || "";
+  return (
+    <main
+      className={
+        "studio" +
+        (full ? " full" : "") +
+        (chat ? " chatting" : "") +
+        (collapsed ? " collapsed" : "")
+      }
+    >
+      <header className="top">
+        <div className="inline">
+          <button className="return" aria-label="返回首页" onClick={back}>
+            <ChevronLeft />
+            <Logo />
+          </button>
+          <i className="line" />
+          <button
+            className="projectTitle"
+            disabled={busy || !version}
+            title="重命名项目"
+            onClick={() => setRename(true)}
+          >
+            <span>{!version ? "新建应用" : project.name}</span>
+            {version && <PenLine size={14} />}
+          </button>
+        </div>
+        <div className="inline">
+          <button
+            className="light"
+            disabled={!versions.length || busy}
+            aria-label="版本历史"
+            onClick={() => setHistory(true)}
+          >
+            <History />
+            <span>版本历史</span>
+          </button>
+          <button
+            className="dark"
+            disabled={!version}
+            aria-label="导出 HTML"
+            onClick={download}
+          >
+            <Download />
+            <span>导出 HTML</span>
+          </button>
+        </div>
+      </header>
+      <nav className="phoneTabs">
+        <button aria-pressed={chat} onClick={() => setChat(true)}>
+          对话
+        </button>
+        <button aria-pressed={!chat} onClick={() => setChat(false)}>
+          应用
+        </button>
+      </nav>
+      <div className="workspace">
+        <aside>
+          <div className="thread bar">
+            <b>创作对话</b>
+            <button
+              className="ic desktop"
+              title="收起对话"
+              aria-label="收起对话"
+              onClick={() => collapse(true)}
+            >
+              <PanelLeft />
+            </button>
+          </div>
+          <div className="log" ref={log}>
+            {versions.map((v, i) => (
+              <div className="turn" key={v.id}>
+                <div className="question">{v.prompt}</div>
+                <div className="answer">
+                  <Logo icon />
+                  <b>Forma</b>
+                </div>
+                <p>
+                  {v.receipt && !v.receipt.result.passed
+                    ? "本次回放未通过。可以查看失败步骤，继续调整应用。"
+                    : v.note}
+                </p>
+                <button
+                  className="snapshot"
+                  disabled={busy}
+                  aria-pressed={index === i}
+                  onClick={() => {
+                    setReview(i === versions.length - 1 ? undefined : i);
+                    setCode(false);
+                    setChat(false);
+                    setRuntime("");
+                  }}
+                >
+                  <CircleCheck />
+                  <span>版本 {i + 1}</span>
+                  <small>
+                    {i === versions.length - 1
+                      ? "最新版"
+                      : new Date(v.created).toLocaleTimeString("zh-CN", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                  </small>
+                  <ChevronRight />
+                </button>
+                {v.receipt && (
+                  <Proof
+                    receipt={v.receipt}
+                    run={() =>
+                      replay(v.html, "版本 " + (i + 1), v.receipt, v.id)
+                    }
+                  />
+                )}
+              </div>
+            ))}
+            {candidate && (
+              <div className="repairCard">
+                <b>
+                  {candidate.receipt.result.passed
+                    ? "重新验收已通过"
+                    : "这次修改未通过验收"}
+                </b>
+                <p>
+                  {candidate.receipt.result.passed
+                    ? "当前仍是上一版，确认后可应用修改。"
+                    : candidate.receipt.result.reason +
+                      "。当前仍是上一版，你可以先查看失败步骤。"}
+                </p>
+                <div className="actions">
+                  <button
+                    className="light"
+                    onClick={() =>
+                      replay(candidate.html, "待确认的修改", candidate.receipt)
+                    }
+                  >
+                    查看回放
+                  </button>
+                  <button
+                    className="light"
+                    disabled={review !== undefined}
+                    onClick={() => {
+                      append(
+                        candidate.html,
+                        candidate.prompt,
+                        candidate.receipt.result.passed
+                          ? "重新验收通过，已应用修改。"
+                          : "手动保留了未通过验收的版本。",
+                        candidate.receipt,
+                      );
+                      setText("");
+                    }}
+                  >
+                    {candidate.receipt.result.passed
+                      ? "应用修改"
+                      : "仍保留为新版"}
+                  </button>
+                  <button
+                    className="ic"
+                    aria-label="舍弃本次修改"
+                    onClick={() => {
+                      setText(candidate.prompt);
+                      stageCandidate(undefined);
+                    }}
+                  >
+                    <X />
+                  </button>
+                </div>
+              </div>
+            )}
+            {busy && (
+              <div className="turn">
+                <div className="question">{pending}</div>
+                <div className="answer">
+                  <Logo icon />
+                  <b>Forma</b>
+                </div>
+                <Building
+                  goal={plan?.goal}
+                  compact
+                  status={status}
+                  source={source}
+                  viewCode={viewCode}
+                />
+              </div>
+            )}
+            {issue && (
+              <div className="alert" role="alert">
+                {issue}
+              </div>
+            )}
+          </div>
+          <div className="bottom">
+            {review !== undefined ? (
+              <button
+                className="light"
+                onClick={() => {
+                  setReview(undefined);
+                  setRuntime("");
+                }}
+              >
+                <ArrowLeft />
+                回到最新版继续修改
+              </button>
+            ) : (
+              <Composer
+                value={text}
+                change={setText}
+                compact
+                send={generate}
+                stop={busy ? () => abort.current?.abort() : undefined}
+              />
+            )}
+            <small>
+              {busy
+                ? "关闭页面会停止生成"
+                : versions.length
+                  ? "项目已存于当前浏览器"
+                  : "发送需求后开始生成"}
+            </small>
+          </div>
+        </aside>
+        <section className="viewer">
+          <div className="tools bar">
+            <div className="inline">
+              {collapsed && !full && (
+                <button
+                  className="ic desktop"
+                  aria-label="展开对话"
+                  onClick={() => collapse(false)}
+                  title="展开对话"
+                >
+                  <PanelLeft />
+                </button>
+              )}
+              <div className="switch">
+                <button
+                  aria-pressed={!showingCode}
+                  onClick={() => setCode(false)}
+                >
+                  <Eye />
+                  预览
+                </button>
+                <button
+                  aria-pressed={showingCode}
+                  onClick={() => setCode(true)}
+                >
+                  <Code2 />
+                  代码
+                </button>
+              </div>
+            </div>
+            {!busy && plan && (
+              <button
+                className="checkAction"
+                aria-label="验收回放"
+                title="验收回放"
+                onClick={() =>
+                  replay(
+                    version.html,
+                    "版本 " + (index + 1),
+                    version.receipt,
+                    version.id,
+                  )
+                }
+              >
+                <FlaskConical />
+                <span>验收回放</span>
+              </button>
+            )}
+            {busy && (
+              <span className="liveTag">
+                <LoaderCircle className="spin" />
+                {status}
+              </span>
+            )}
+            <div className="inline">
+              {showingCode ? (
+                <button
+                  className="ic"
+                  aria-label="复制代码"
+                  title="复制代码"
+                  disabled={!visibleCode}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(visibleCode);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    } catch {
+                      setRuntime("复制失败，请手动选择代码。");
+                    }
+                  }}
+                >
+                  {copied ? <Check /> : <Copy />}
+                </button>
+              ) : (
+                version && (
+                  <>
+                    <button
+                      className="ic desktop"
+                      aria-pressed={!mobile}
+                      aria-label="桌面预览"
+                      title="桌面预览"
+                      onClick={() => setMobile(false)}
+                    >
+                      <Monitor />
+                    </button>
+                    <button
+                      className="ic desktop"
+                      aria-pressed={mobile}
+                      aria-label="手机预览"
+                      title="手机预览"
+                      onClick={() => setMobile(true)}
+                    >
+                      <Smartphone />
+                    </button>
+                    <i className="line desktop" />
+                    <button
+                      className="ic"
+                      aria-label="刷新预览"
+                      title="刷新预览"
+                      onClick={() => {
+                        setRuntime("");
+                        setReload((r) => r + 1);
+                      }}
+                    >
+                      <RefreshCw />
+                    </button>
+                  </>
+                )
+              )}
+              <button
+                className="ic"
+                title={full ? "退出全屏" : "全屏"}
+                aria-label={full ? "退出全屏" : "全屏"}
+                onClick={() => setFull((f) => !f)}
+              >
+                {full ? <Minimize2 /> : <Maximize2 />}
+              </button>
+            </div>
+          </div>
+          {review !== undefined && (
+            <div className="bar review">
+              <span>v{index + 1} · 预览改动不会保存</span>
+              <button className="dark" onClick={restore}>
+                <RotateCcw />
+                恢复此版本
+              </button>
+              <button
+                className="ic"
+                aria-label="退出历史预览"
+                onClick={() => {
+                  setReview(undefined);
+                  setRuntime("");
+                }}
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          {runtime && <div className="alert">预览提示 · {runtime}</div>}
+          <div
+            className={"stage" + (mobile && version ? " narrow" : "")}
+            hidden={showingCode}
+          >
+            {version ? (
+              <Preview
+                key={version.id + reload}
+                readOnly={review !== undefined}
+                html={version.html}
+                projectId={project.id}
+                onIssue={setRuntime}
+              />
+            ) : busy ? (
+              <Building source={source} status={status} viewCode={viewCode} />
+            ) : (
+              <div className="empty">
+                <Logo icon />
+                <p>
+                  {issue ? "修改需求后可以重新生成" : "应用生成后会在这里显示"}
+                </p>
+              </div>
+            )}
+          </div>
+          {showingCode && (
+            <pre ref={stream}>
+              <code>
+                {visibleCode.split("\n").map((line, i) => (
+                  <span className="sourceLine" data-line={i + 1} key={i}>
+                    {line}
+                    {"\n"}
+                  </span>
+                ))}
+              </code>
+            </pre>
+          )}
+        </section>
+      </div>
+      {probe && (
+        <Preview
+          key={probe.id}
+          html={probe.html}
+          projectId={project.id}
+          check={probe.finish}
+          onIssue={probe.finish}
+        />
+      )}
+      {playback && <Playback target={playback} close={() => play(undefined)} />}
+      {history && (
+        <Modal title="版本历史" close={() => setHistory(false)}>
+          <p>选择版本预览。恢复时会新建一个版本，应用内数据保持不变。</p>
+          {versions
+            .map((v, i) => (
+              <button
+                key={v.id}
+                className="versionRow"
+                onClick={() => {
+                  setReview(i === versions.length - 1 ? undefined : i);
+                  setChat(false);
+                  setRuntime("");
+                  setHistory(false);
+                  setCode(false);
+                }}
+              >
+                <b>v{i + 1}</b>
+                <span>{v.prompt}</span>
+                <small>{new Date(v.created).toLocaleTimeString("zh-CN")}</small>
+              </button>
+            ))
+            .reverse()}
+        </Modal>
+      )}
+      {rename && (
+        <Modal title="重命名项目" close={() => setRename(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = String(
+                new FormData(e.currentTarget).get("name"),
+              ).trim();
+              if (name) {
+                commit({ ...project, name, updated: Date.now() });
+                setRename(false);
+              }
+            }}
+          >
+            <input
+              name="name"
+              aria-label="项目名称"
+              maxLength={42}
+              required
+              defaultValue={project.name}
+            />
+            <button className="dark">保存</button>
+          </form>
+        </Modal>
+      )}
+    </main>
+  );
+}

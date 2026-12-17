@@ -1,0 +1,277 @@
+@media (max-height: 815px) and (min-width: 781px) {
+  .intro {
+    margin-top: calc(var(--height) * 0.176 - 84px);
+  }
+  .intro h1 {
+    font-size: clamp(44px, 4vw, 56px);
+  }
+  .intro > p {
+    margin: 11px 0 26px;
+  }
+  .intro textarea {
+    height: 60px;
+  }
+  .starters {
+    margin-top: 19px;
+  }
+}
+@media (max-width: 1180px) {
+  .intro {
+    width: 65%;
+  }
+  .planet {
+    left: 9.1%;
+    width: 17.5%;
+    top: 35%;
+  }
+  .pilot {
+    left: 90%;
+  }
+  .hint {
+    display: none;
+  }
+  .gallery {
+    width: 92%;
+  }
+  .cards {
+    gap: 27px 16px;
+  }
+}
+@media (max-width: 960px) {
+  .intro {
+    width: 69%;
+  }
+  .intro h1 {
+    font-size: 44px;
+  }
+  .intro > p {
+    font-size: 15px;
+  }
+  .starters {
+    gap: 7px;
+  }
+  .starters button {
+    padding: 0 11px;
+  }
+  .planet {
+    left: 10%;
+    top: 30%;
+    width: 20%;
+  }
+  .pilot {
+    top: 31%;
+    width: 17%;
+  }
+  .pilotTip {
+    display: none;
+  }
+  .dawn {
+    background-size: 132% 100%;
+  }
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 780px) {
+  .top {
+    height: 66px;
+    padding: 0 5%;
+  }
+  .top nav {
+    gap: 17px;
+  }
+  .help span,
+  .explore {
+    display: none;
+  }
+  .my {
+    padding: 7px 13px;
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 23px;
+  }
+  .hero {
+    --height: clamp(690px, 85svh, 795px);
+    padding-bottom: 160px;
+  }
+  .intro {
+    width: 90%;
+    margin-top: calc(0.256 * var(--height) - 66px);
+  }
+  .intro h1 {
+    font-size: clamp(32px, 6.4vw, 44px);
+  }
+  .intro > p {
+    font-size: 14px;
+    margin: 12px 0 25px;
+    letter-spacing: 0;
+  }
+  .planet {
+    left: 15%;
+    top: 20%;
+    width: 24vw;
+  }
+  .pilot {
+    left: 85%;
+    top: 19%;
+    width: 17vw;
+  }
+  .composer {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  textarea,
+  .promptHint {
+    font-size: 16px;
+  }
+  .starters {
+    margin-top: 20px;
+  }
+  .gallery {
+    padding: 18px 0 52px;
+    width: 90%;
+  }
+  .gallery nav {
+    gap: 20px;
+  }
+  .gallery nav button {
+    font-size: 16px;
+  }
+  .gallery > .bar {
+    margin-bottom: 16px;
+  }
+  .gallery input {
+    width: 88px;
+    font-size: 14px;
+  }
+  .gallery label {
+    gap: 4px;
+    padding: 6px;
+  }
+  .projectRow small svg,
+  .projectRow span {
+    display: none;
+  }
+  .projectRow {
+    gap: 6px;
+    padding: 11px 0;
+  }
+  .gallery .bar {
+    flex-wrap: wrap;
+  }
+  .demoFooter small {
+    font-size: 12px;
+  }
+  .wide .dialogBody {
+    padding: 10px;
+  }
+}
+@media (max-width: 570px) {
+  .dawn {
+    background-size: auto 92%;
+    mask-image: linear-gradient(transparent 7%, black 25%);
+  }
+  .hero {
+    --height: clamp(703px, 89svh, 819px);
+  }
+  .intro {
+    width: 92%;
+    margin-top: calc(0.279 * var(--height) - 66px);
+  }
+  .intro h1 {
+    font-size: clamp(29px, 8.4vw, 40px);
+  }
+  .intro > p {
+    font-size: clamp(12px, 3.33vw, 15px);
+    margin: 10px 0 21px;
+  }
+  .planet {
+    top: 19%;
+    left: 20%;
+    width: 32vw;
+    max-width: 142px;
+  }
+  .pilot {
+    top: 18%;
+    left: 81%;
+    width: 23vw;
+    max-width: 105px;
+  }
+  .intro .composer {
+    padding: 16px 12px 12px;
+  }
+  .intro .composer .inline {
+    gap: 5px;
+  }
+  .intro .composer .line {
+    display: none;
+  }
+  .intro .composer summary {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .intro .composer .go {
+    font-size: 13px;
+    padding: 0 14px;
+    gap: 5px;
+    height: 37px;
+  }
+  .intro textarea {
+    height: 74px;
+  }
+  .starters {
+    max-width: 320px;
+    margin: 18px auto 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr) auto;
+    gap: 9px;
+  }
+  .starters button:last-child {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .starters button {
+    font-size: 13px;
+    background: #11132bba;
+  }
+  .cards {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .caption {
+    padding-top: 11px;
+  }
+  .projectRow button:first-child {
+    gap: 7px;
+  }
+  .gallery nav {
+    gap: 18px;
+  }
+  .gallery nav svg {
+    width: 17px;
+  }
+  .gallery nav button {
+    gap: 6px;
+  }
+  .gallery label,
+  .gallery input {
+    width: 100%;
+  }
+  .demoFooter .dark {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .demoFooter small {
+    max-width: 12em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
